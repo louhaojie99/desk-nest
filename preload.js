@@ -9,8 +9,7 @@ contextBridge.exposeInMainWorld("desktopOrganizer", {
   toggleGroupLock: (name) => ipcRenderer.invoke("organizer:toggle-group-lock", name),
   saveGroupView: (name, view) => ipcRenderer.invoke("organizer:save-group-view", name, view),
   renameGroup: (name, newName) => ipcRenderer.invoke("organizer:rename-group", name, newName),
-  planAuto: () => ipcRenderer.invoke("organizer:plan-auto"),
-  executeAuto: (plan) => ipcRenderer.invoke("organizer:execute-auto", plan),
+  deleteGroup: (name) => ipcRenderer.invoke("organizer:delete-group", name),
   moveFiles: (fileNames, sourceGroup, groupName) =>
     ipcRenderer.invoke("organizer:move-files", fileNames, sourceGroup, groupName),
   openGroup: (name) => ipcRenderer.invoke("organizer:open-group", name),

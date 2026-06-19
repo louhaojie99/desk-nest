@@ -10,6 +10,7 @@ const elements = {
 };
 let currentState = null;
 let draggedFile = null;
+let dragCompletedInternally = false;
 
 const types = {
   image: new Set(["jpg", "jpeg", "png", "gif", "webp", "heic", "svg", "bmp", "tiff"]),
@@ -56,13 +57,23 @@ function fileTile(fileName, locked) {
       return;
     }
     draggedFile = item;
+    dragCompletedInternally = false;
     item.classList.add("dragging");
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("application/x-desktop-group-file", fileName);
   });
-  item.addEventListener("dragend", () => {
+  item.addEventListener("dragend", async () => {
     item.classList.remove("dragging");
+    const name = draggedFile?.dataset?.fileName;
     draggedFile = null;
+    if (!dragCompletedInternally && name && currentState && !currentState.locked) {
+      try {
+        await api.moveFileToDesktop(name);
+      } catch {
+        // ignore errors during drag-out
+      }
+      await render();
+    }
   });
   return item;
 }
@@ -95,8 +106,12 @@ elements.open.addEventListener("click", () => api.open());
 elements.lock.addEventListener("click", () => api.toggleLock());
 elements.collapse.addEventListener("click", () => api.toggle());
 elements.files.addEventListener("dragover", (event) => {
-  if (!draggedFile || currentState?.locked) return;
+  if (currentState?.locked) return;
   event.preventDefault();
+  if (!draggedFile) {
+    event.dataTransfer.dropEffect = "copy";
+    return;
+  }
   event.stopPropagation();
   event.dataTransfer.dropEffect = "move";
   const target = event.target.closest(".file");
@@ -112,9 +127,17 @@ elements.files.addEventListener("dragover", (event) => {
   elements.files.insertBefore(draggedFile, placeBefore ? target : target.nextSibling);
 });
 elements.files.addEventListener("drop", async (event) => {
-  if (!draggedFile || currentState?.locked) return;
+  if (!draggedFile) {
+    if (currentState?.locked) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    return;
+  }
+  if (currentState?.locked) return;
   event.preventDefault();
   event.stopPropagation();
+  dragCompletedInternally = true;
   const order = [...elements.files.querySelectorAll(".file")].map(
     (item) => item.dataset.fileName
   );

@@ -1,13 +1,10 @@
 const api = window.desktopOrganizer;
 const elements = {
   groupCount: document.querySelector("#group-count"),
-  looseCount: document.querySelector("#loose-count"),
   groupsList: document.querySelector("#groups-list"),
-  looseFiles: document.querySelector("#loose-files"),
   showDesktop: document.querySelector("#show-desktop-button"),
   newGroup: document.querySelector("#new-group-button"),
   refresh: document.querySelector("#refresh-button"),
-  auto: document.querySelector("#auto-button"),
   modalBackdrop: document.querySelector("#modal-backdrop"),
   modalClose: document.querySelector("#modal-close"),
   modalKicker: document.querySelector("#modal-kicker"),
@@ -63,7 +60,7 @@ function openRename(group) {
   input.maxLength = 40;
   const help = document.createElement("p");
   help.className = "modal-help";
-  help.textContent = "桌面上的真实文件夹也会同步改名。";
+  help.textContent = "仅修改分组显示名称，文件夹位置不变。";
   wrapper.append(input, help);
   const save = modalButton("保存", true, async () => {
     try {
@@ -111,12 +108,45 @@ function openSettings(group) {
   opacity.addEventListener("input", updateValue);
   updateValue();
   opacityHeading.append(opacityLabel, opacityValue);
-  wrapper.append(locationLabel, location, opacityHeading, opacity);
+  const sizeLabel = document.createElement("label");
+  sizeLabel.className = "field-label";
+  sizeLabel.textContent = "窗口尺寸";
+  const sizeRow = document.createElement("div");
+  sizeRow.className = "size-controls";
+  const widthGroup = document.createElement("div");
+  widthGroup.className = "size-field";
+  const widthLabel = document.createElement("span");
+  widthLabel.textContent = "宽";
+  const widthInput = document.createElement("input");
+  widthInput.type = "number";
+  widthInput.className = "size-input";
+  widthInput.min = "240";
+  widthInput.max = "900";
+  widthInput.step = "10";
+  widthInput.value = String(group.view?.width || 330);
+  widthGroup.append(widthLabel, widthInput);
+  const heightGroup = document.createElement("div");
+  heightGroup.className = "size-field";
+  const heightLabel = document.createElement("span");
+  heightLabel.textContent = "高";
+  const heightInput = document.createElement("input");
+  heightInput.type = "number";
+  heightInput.className = "size-input";
+  heightInput.min = "128";
+  heightInput.max = "900";
+  heightInput.step = "10";
+  heightInput.value = String(group.view?.height || 260);
+  heightGroup.append(heightLabel, heightInput);
+  sizeRow.append(widthGroup, heightGroup);
+
+  wrapper.append(locationLabel, location, sizeLabel, sizeRow, opacityHeading, opacity);
 
   const save = modalButton("保存", true, async () => {
     try {
       await api.saveGroupView(group.name, {
         ...(group.view || {}),
+        width: Number(widthInput.value),
+        height: Number(heightInput.value),
         opacity: Number(opacity.value) / 100
       });
       state = await api.getState();
@@ -154,10 +184,44 @@ function renderGroups() {
     const status = group.collapsed ? "已折叠" : "显示在桌面";
     count.textContent = `${group.files.length} 个文件 · ${status}${group.locked ? " · 已锁定" : ""}`;
     copy.append(name, count);
+    const dims = document.createElement("div");
+    dims.className = "row-dims";
+    const wInput = document.createElement("input");
+    wInput.type = "number";
+    wInput.className = "dim-input";
+    wInput.min = "240";
+    wInput.max = "900";
+    wInput.step = "10";
+    wInput.value = String(group.view?.width || 330);
+    wInput.title = "宽度";
+    const dimSep = document.createElement("span");
+    dimSep.textContent = "×";
+    const hInput = document.createElement("input");
+    hInput.type = "number";
+    hInput.className = "dim-input";
+    hInput.min = "128";
+    hInput.max = "900";
+    hInput.step = "10";
+    hInput.value = String(group.view?.height || 260);
+    hInput.title = "高度";
+    dims.append(wInput, dimSep, hInput);
+    let dimTimer;
+    const saveDims = () => {
+      clearTimeout(dimTimer);
+      dimTimer = setTimeout(async () => {
+        const w = Number(wInput.value);
+        const h = Number(hInput.value);
+        if (w >= 240 && w <= 900 && h >= 128 && h <= 900) {
+          await api.saveGroupView(group.name, { ...(group.view || {}), width: w, height: h });
+        }
+      }, 400);
+    };
+    wInput.addEventListener("input", saveDims);
+    hInput.addEventListener("input", saveDims);
     const actions = document.createElement("div");
     actions.className = "row-actions";
     const open = document.createElement("button");
-    open.textContent = "Finder";
+    open.textContent = "打开";
     open.addEventListener("click", () => api.openGroup(group.name));
     const toggle = document.createElement("button");
     toggle.textContent = group.collapsed ? "展开" : "折叠";
@@ -188,37 +252,21 @@ function renderGroups() {
     });
     actions.append(lock);
     actions.append(toggle);
-    row.append(accent, copy, actions);
+    if (group.custom) {
+      const del = document.createElement("button");
+      del.textContent = "删除";
+      del.style.color = "#e67e93";
+      del.addEventListener("click", () => openDeleteConfirm(group));
+      actions.append(del);
+    }
+    row.append(accent, copy, dims, actions);
     elements.groupsList.append(row);
-  }
-}
-
-function renderFiles() {
-  elements.looseFiles.replaceChildren();
-  if (state.looseFiles.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = "桌面已经很干净。";
-    elements.looseFiles.append(empty);
-    return;
-  }
-  for (const fileName of state.looseFiles) {
-    const row = document.createElement("button");
-    row.type = "button";
-    row.className = "file-row";
-    row.textContent = fileName;
-    row.title = "在 Finder 中显示";
-    row.addEventListener("dblclick", () => api.showFile(null, fileName));
-    elements.looseFiles.append(row);
   }
 }
 
 function render() {
   elements.groupCount.textContent = String(state.groups.length);
-  elements.looseCount.textContent = String(state.looseFiles.length);
-  elements.auto.disabled = state.looseFiles.length === 0;
   renderGroups();
-  renderFiles();
 }
 
 async function refresh() {
@@ -265,6 +313,37 @@ function openCreate() {
     }
   });
   locationRow.append(location, chooseLocation);
+  const sizeLabel = document.createElement("label");
+  sizeLabel.className = "field-label";
+  sizeLabel.textContent = "窗口尺寸";
+  const sizeRow = document.createElement("div");
+  sizeRow.className = "size-controls";
+  const widthGroup = document.createElement("div");
+  widthGroup.className = "size-field";
+  const widthLabel = document.createElement("span");
+  widthLabel.textContent = "宽";
+  const widthInput = document.createElement("input");
+  widthInput.type = "number";
+  widthInput.className = "size-input";
+  widthInput.min = "240";
+  widthInput.max = "900";
+  widthInput.step = "10";
+  widthInput.value = "330";
+  widthGroup.append(widthLabel, widthInput);
+  const heightGroup = document.createElement("div");
+  heightGroup.className = "size-field";
+  const heightLabel = document.createElement("span");
+  heightLabel.textContent = "高";
+  const heightInput = document.createElement("input");
+  heightInput.type = "number";
+  heightInput.className = "size-input";
+  heightInput.min = "128";
+  heightInput.max = "900";
+  heightInput.step = "10";
+  heightInput.value = "260";
+  heightGroup.append(heightLabel, heightInput);
+  sizeRow.append(widthGroup, heightGroup);
+
   const swatches = document.createElement("div");
   swatches.className = "color-options";
   let selected = colors[state.groups.length % colors.length];
@@ -281,7 +360,7 @@ function openCreate() {
     });
     swatches.append(swatch);
   }
-  wrapper.append(input, help, locationLabel, locationRow, swatches);
+  wrapper.append(input, help, locationLabel, locationRow, sizeLabel, sizeRow, swatches);
   const create = modalButton("创建分组", true, async () => {
     try {
       state = await api.createGroup(input.value, parentDirectory);
@@ -289,6 +368,8 @@ function openCreate() {
       if (group) {
         await api.saveGroupView(group.name, {
           ...(group.view || {}),
+          width: Number(widthInput.value),
+          height: Number(heightInput.value),
           color: selected
         });
       }
@@ -309,30 +390,40 @@ function openCreate() {
   });
 }
 
+function openDeleteConfirm(group) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "delete-confirm";
+  const warning = document.createElement("p");
+  warning.className = "delete-warning";
+  const fileCount = group.files.length;
+  if (fileCount > 0) {
+    warning.textContent = `"${group.name}"中还有 ${fileCount} 个文件，只有空文件夹才能安全删除。请先将文件移出。`;
+  } else {
+    warning.textContent = `确定要删除分组"${group.name}"吗？桌面上的文件夹也会被移除。`;
+  }
+  wrapper.append(warning);
+  const actions = [
+    modalButton("取消", false, closeModal),
+    modalButton("删除", true, async () => {
+      try {
+        state = await api.deleteGroup(group.name);
+        closeModal();
+        render();
+        showToast(`已删除分组"${group.name}"`);
+      } catch (error) {
+        showToast(error.message);
+      }
+    })
+  ];
+  if (fileCount > 0) {
+    actions[1].disabled = true;
+  }
+  openModal("DELETE GROUP", "删除分组", wrapper, actions);
+}
+
 elements.showDesktop.addEventListener("click", () => api.showDesktop());
 elements.newGroup.addEventListener("click", openCreate);
 elements.refresh.addEventListener("click", refresh);
-elements.auto.addEventListener("click", async () => {
-  const plan = await api.planAuto();
-  const list = document.createElement("ul");
-  list.className = "preview-list";
-  for (const item of plan) {
-    const row = document.createElement("li");
-    row.innerHTML = `<span></span><b></b>`;
-    row.firstElementChild.textContent = item.fileName;
-    row.lastElementChild.textContent = `→ ${item.groupName}`;
-    list.append(row);
-  }
-  openModal("SMART ORGANIZE", `归类 ${plan.length} 个文件`, list, [
-    modalButton("取消", false, closeModal),
-    modalButton("确认归类", true, async () => {
-      const moved = await api.executeAuto(plan);
-      closeModal();
-      showToast(`已归类 ${moved.length} 个文件`);
-      refresh();
-    })
-  ]);
-});
 elements.modalClose.addEventListener("click", closeModal);
 elements.modalBackdrop.addEventListener("click", (event) => {
   if (event.target === elements.modalBackdrop) closeModal();

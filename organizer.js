@@ -262,15 +262,14 @@ class DesktopOrganizer {
     if (!fs.existsSync(parentDirectory) || !fs.statSync(parentDirectory).isDirectory()) {
       throw new Error("选择的存放位置不存在");
     }
-    const directory = path.resolve(parentDirectory, name);
+    const folderName = `.desk-nest-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const directory = path.resolve(parentDirectory, folderName);
     if (fs.existsSync(directory)) {
       throw new Error("该位置已存在同名文件或文件夹");
     }
     fs.mkdirSync(directory);
     this.config.customGroups.push(name);
-    if (parentDirectory !== this.desktopPath) {
-      this.config.groupDirectories[name] = directory;
-    }
+    this.config.groupDirectories[name] = directory;
     this.saveConfig();
     return this.getState();
   }
@@ -363,16 +362,6 @@ class DesktopOrganizer {
     if (this.getGroupNames().includes(newName)) {
       throw new Error("这个分组已经存在");
     }
-    const source = this.getGroupDirectory(name);
-    const destination = path.resolve(path.dirname(source), newName);
-    if (fs.existsSync(destination)) {
-      throw new Error("该位置已存在同名文件或文件夹");
-    }
-    if (fs.existsSync(source)) {
-      fs.renameSync(source, destination);
-    } else {
-      fs.mkdirSync(destination);
-    }
     this.config.customGroups = this.config.customGroups.map((item) =>
       item === name ? newName : item
     );
@@ -389,7 +378,7 @@ class DesktopOrganizer {
       delete this.config.lockedGroups[name];
     }
     if (Object.hasOwn(this.config.groupDirectories, name)) {
-      this.config.groupDirectories[newName] = destination;
+      this.config.groupDirectories[newName] = this.config.groupDirectories[name];
       delete this.config.groupDirectories[name];
     }
     if (Object.hasOwn(this.config.groupFileOrders, name)) {
@@ -400,11 +389,43 @@ class DesktopOrganizer {
     return this.getState();
   }
 
-  planAutoOrganize() {
-    return this.getState().looseFiles.map((fileName) => ({
-      fileName,
-      groupName: classifyFile(fileName)
-    }));
+  deleteGroup(rawName) {
+    const name = validateGroupName(rawName);
+    if (!this.config.customGroups.includes(name)) {
+      throw new Error("系统分类不能删除");
+    }
+    const directory = this.getGroupDirectory(name);
+    if (fs.existsSync(directory)) {
+      const entries = fs.readdirSync(directory).filter((entry) => !isHidden(entry));
+      if (entries.length > 0) {
+        throw new Error("文件夹不为空，无法安全删除");
+      }
+      fs.rmdirSync(directory);
+    }
+    this.config.customGroups = this.config.customGroups.filter((item) => item !== name);
+    delete this.config.collapsedGroups[name];
+    delete this.config.groupViews[name];
+    delete this.config.lockedGroups[name];
+    delete this.config.groupDirectories[name];
+    delete this.config.groupFileOrders[name];
+    this.saveConfig();
+    return this.getState();
+  }
+
+  moveFileToDesktop(fileName, rawGroupName) {
+    const groupName = validateGroupName(rawGroupName);
+    if (this.config.lockedGroups[groupName]) {
+      throw new Error("分组已锁定，无法移出文件");
+    }
+    const source = path.resolve(this.getGroupDirectory(groupName), fileName);
+    if (!isDirectChild(this.getGroupDirectory(groupName), source) || !fs.existsSync(source)) {
+      throw new Error("文件不存在");
+    }
+    const destination = uniqueDestination(this.desktopPath, fileName);
+    fs.renameSync(source, destination);
+    this.config.groupFileOrders[groupName] = this.getGroupFiles(groupName);
+    this.saveConfig();
+    return { from: fileName, to: path.basename(destination), groupName };
   }
 
   moveFiles(fileNames, rawGroupName) {
@@ -488,20 +509,6 @@ class DesktopOrganizer {
     return moved;
   }
 
-  executeAutoOrganize(plan) {
-    if (!Array.isArray(plan)) {
-      throw new Error("整理预览格式不正确");
-    }
-    const results = [];
-    for (const item of plan) {
-      const expectedGroup = classifyFile(item.fileName);
-      if (item.groupName !== expectedGroup) {
-        continue;
-      }
-      results.push(...this.moveFiles([item.fileName], expectedGroup));
-    }
-    return results;
-  }
 }
 
 module.exports = {

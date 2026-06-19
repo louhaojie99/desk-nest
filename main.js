@@ -80,7 +80,7 @@ function createGroupWindow(group, index) {
       preload: path.join(__dirname, "group-preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: false,
       additionalArguments: [`--desktop-group=${encodeURIComponent(group.name)}`]
     }
   });
@@ -191,7 +191,15 @@ function registerHandlers() {
   });
   ipcMain.handle("organizer:save-group-view", (_event, name, view) => {
     const saved = organizer.saveGroupView(name, view);
-    groupWindows.get(name)?.webContents.send("desktop-group:state-updated");
+    const win = groupWindows.get(name);
+    if (win && !win.isDestroyed()) {
+      const group = organizer.getState().groups.find((g) => g.name === name);
+      if (group && !group.collapsed) {
+        const gv = groupView(group, 0);
+        win.setBounds({ x: gv.x, y: gv.y, width: gv.width, height: gv.height });
+      }
+      win.webContents.send("desktop-group:state-updated");
+    }
     return saved;
   });
   ipcMain.handle("organizer:save-group-file-order", (_event, name, fileNames) => {
@@ -208,11 +216,10 @@ function registerHandlers() {
     }
     return syncGroupWindows();
   });
-  ipcMain.handle("organizer:plan-auto", () => organizer.planAutoOrganize());
-  ipcMain.handle("organizer:execute-auto", (_event, plan) => {
-    const moved = organizer.executeAutoOrganize(plan);
+  ipcMain.handle("organizer:delete-group", (_event, name) => {
+    const state = organizer.deleteGroup(name);
     syncGroupWindows();
-    return moved;
+    return state;
   });
   ipcMain.handle("organizer:move-files", (_event, fileNames, sourceGroup, groupName) => {
     const moved = organizer.moveFilesBetween(fileNames, sourceGroup, groupName);
@@ -245,6 +252,11 @@ function registerHandlers() {
     const moved = organizer.moveDesktopPaths(paths, name);
     syncGroupWindows();
     return moved;
+  });
+  ipcMain.handle("desktop-group:move-file-to-desktop", (_event, name, fileName) => {
+    const result = organizer.moveFileToDesktop(fileName, name);
+    syncGroupWindows();
+    return result;
   });
 }
 
