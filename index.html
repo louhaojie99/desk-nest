@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:;"
+    />
+    <title>桌面分组</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="titlebar">
+      <div class="traffic-space"></div>
+      <span class="brand-mark">D</span>
+      <div class="brand-copy">
+        <strong>桌面分组</strong>
+        <span>分组会直接显示在 macOS 桌面上</span>
+      </div>
+      <button id="show-desktop-button" class="button ghost" type="button">查看桌面分组</button>
+      <button id="new-group-button" class="button primary" type="button">＋ 新建分组</button>
+    </header>
+
+    <main class="shell">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">DESKTOP GROUPS</p>
+          <h1>把文件留在桌面，<br />但让桌面保持秩序。</h1>
+          <p class="hero-copy">
+            新建的分组是独立的桌面窗口。普通应用打开时会盖住它们，回到桌面即可继续拖放文件。
+          </p>
+        </div>
+        <div class="summary">
+          <div><strong id="group-count">0</strong><span>桌面分组</span></div>
+          <div><strong id="loose-count">0</strong><span>待整理文件</span></div>
+        </div>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel">
+          <div class="panel-heading">
+            <div><p>GROUPS</p><h2>我的桌面分组</h2></div>
+            <button id="refresh-button" class="icon-button" type="button" title="刷新">↻</button>
+          </div>
+          <div id="groups-list" class="groups-list"></div>
+        </article>
+
+        <article class="panel files-panel">
+          <div class="panel-heading">
+            <div><p>DESKTOP FILES</p><h2>桌面待整理</h2></div>
+            <button id="auto-button" class="button compact" type="button">智能归类</button>
+          </div>
+          <div id="loose-files" class="loose-files"></div>
+        </article>
+      </section>
+    </main>
+
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <button id="modal-close" class="modal-close" type="button" aria-label="关闭">×</button>
+        <p id="modal-kicker" class="eyebrow"></p>
+        <h2 id="modal-title"></h2>
+        <div id="modal-content"></div>
+        <div id="modal-actions" class="modal-actions"></div>
+      </section>
+    </div>
+    <div id="toast" class="toast hidden"></div>
+    <script src="renderer.js"></script>
+  </body>
+</html>

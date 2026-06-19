@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:;"
+    />
+    <title>桌面分组</title>
+    <link rel="stylesheet" href="group-styles.css" />
+  </head>
+  <body>
+    <main id="group" class="group">
+      <header class="group-header">
+        <span class="accent"></span>
+        <div class="heading">
+          <strong id="group-name"></strong>
+          <span id="group-count"></span>
+        </div>
+        <div class="actions">
+          <button id="open-button" type="button" title="在 Finder 中打开">↗</button>
+          <button id="lock-button" type="button" title="锁定" aria-label="锁定">
+            <svg class="lock-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path class="lock-shackle locked-shackle" d="M5 7V5.5A3 3 0 0 1 11 5.5V7"></path>
+              <path class="lock-shackle unlocked-shackle" d="M5 7V5.5A3 3 0 0 1 10.5 3.85"></path>
+              <rect x="3.5" y="7" width="9" height="6.5" rx="1.5"></rect>
+            </svg>
+          </button>
+          <button id="collapse-button" type="button" title="折叠" aria-label="折叠">
+            <svg class="collapse-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 10L8 6L12 10"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+      <section id="files" class="files"></section>
+      <div id="drop-hint" class="drop-hint">松开以放入分组</div>
+    </main>
+    <script src="group-renderer.js"></script>
+  </body>
+</html>

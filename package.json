@@ -1,0 +1,21 @@
+{
+  "name": "desk-nest",
+  "productName": "桌面分组",
+  "version": "1.0.0",
+  "description": "DeskNest 是一款轻量的 macOS 桌面文件分组工具，支持自由布局、拖拽整理、锁定、折叠和个性化外观。",
+  "main": "main.js",
+  "author": "DeskNest",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "package": "electron-forge package",
+    "make": "electron-forge make"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "^7.8.1",
+    "@electron-forge/maker-dmg": "^7.8.1",
+    "@electron-forge/maker-zip": "^7.8.1",
+    "electron": "^37.2.0"
+  }
+}
